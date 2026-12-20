@@ -1,0 +1,188 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>emu</title>
+<link rel="stylesheet" href="./vendor/xterm.css">
+<style>
+  body { background: #111; color: #ddd; font-family: sans-serif; margin: 1rem; }
+  #screen { background: #000; image-rendering: pixelated; max-width: 100%; outline: none; display: block; }
+  #screen:focus { box-shadow: 0 0 0 2px #4a90d9; }
+  #status { color: #aaa; }
+</style>
+</head>
+<body>
+<h1>emu</h1>
+<p>QEMU Wasm (x86_64 PC) with a canvas VGA display. Boots <code>lame32.img</code> from a USB mass-storage device if it is present. Click the screen to focus the keyboard and capture the mouse (Esc releases the mouse). The first load reloads once to enable cross-origin isolation.</p>
+<p id="status">Loading…</p>
+<canvas id="screen" tabindex="0" width="640" height="480"></canvas>
+<h3>Serial (COM1)</h3>
+<div id="terminal"></div>
+<script src="./coi-serviceworker.js"></script>
+<script src="./load.js"></script>
+<script src="./vendor/xterm.js"></script>
+<script src="./vendor/xterm-pty.js"></script>
+<script type="module">
+  import initEmscriptenModule from './out.js';
+
+  const status = document.getElementById('status');
+  const canvas = document.getElementById('screen');
+  const ctx = canvas.getContext('2d');
+  const RING = 512;
+
+  // XT set-1 scancodes; extended (E0-prefixed) keys have 0x80 added.
+  const KEYS = {
+    Escape: 1, Digit1: 2, Digit2: 3, Digit3: 4, Digit4: 5, Digit5: 6, Digit6: 7, Digit7: 8, Digit8: 9, Digit9: 10,
+    Digit0: 11, Minus: 12, Equal: 13, Backspace: 14, Tab: 15,
+    KeyQ: 16, KeyW: 17, KeyE: 18, KeyR: 19, KeyT: 20, KeyY: 21, KeyU: 22, KeyI: 23, KeyO: 24, KeyP: 25,
+    BracketLeft: 26, BracketRight: 27, Enter: 28, ControlLeft: 29,
+    KeyA: 30, KeyS: 31, KeyD: 32, KeyF: 33, KeyG: 34, KeyH: 35, KeyJ: 36, KeyK: 37, KeyL: 38,
+    Semicolon: 39, Quote: 40, Backquote: 41, ShiftLeft: 42, Backslash: 43,
+    KeyZ: 44, KeyX: 45, KeyC: 46, KeyV: 47, KeyB: 48, KeyN: 49, KeyM: 50,
+    Comma: 51, Period: 52, Slash: 53, ShiftRight: 54, NumpadMultiply: 55, AltLeft: 56, Space: 57, CapsLock: 58,
+    F1: 59, F2: 60, F3: 61, F4: 62, F5: 63, F6: 64, F7: 65, F8: 66, F9: 67, F10: 68,
+    NumLock: 69, ScrollLock: 70,
+    Numpad7: 71, Numpad8: 72, Numpad9: 73, NumpadSubtract: 74, Numpad4: 75, Numpad5: 76, Numpad6: 77,
+    NumpadAdd: 78, Numpad1: 79, Numpad2: 80, Numpad3: 81, Numpad0: 82, NumpadDecimal: 83,
+    IntlBackslash: 86, F11: 87, F12: 88,
+    NumpadEnter: 0x9c, ControlRight: 0x9d, NumpadDivide: 0xb5, PrintScreen: 0xb7, AltRight: 0xb8,
+    Home: 0xc7, ArrowUp: 0xc8, PageUp: 0xc9, ArrowLeft: 0xcb, ArrowRight: 0xcd,
+    End: 0xcf, ArrowDown: 0xd0, PageDown: 0xd1, Insert: 0xd2, Delete: 0xd3,
+    MetaLeft: 0xdb, MetaRight: 0xdc, ContextMenu: 0xdd,
+  };
+  const EV_KEY = 1, EV_MOUSE_REL = 2, EV_BUTTON = 3, EV_WHEEL = 4;
+
+  if (!window.crossOriginIsolated) {
+    status.textContent = 'Enabling cross-origin isolation…';
+  } else {
+    start().catch((e) => { status.textContent = 'Error: ' + e; console.error(e); });
+  }
+
+  async function start() {
+    const xterm = new Terminal();
+    xterm.open(document.getElementById('terminal'));
+    const { master, slave } = openpty();
+    xterm.loadAddon(master);
+
+    const args = [
+      '-display', 'wasm-canvas', '-vga', 'std',
+      '-serial', 'stdio', '-monitor', 'none',
+      '-M', 'pc', '-m', '256M', '-accel', 'tcg,tb-size=500',
+      '-L', '/pack/', '-nic', 'none',
+    ];
+
+    const preRun = [];
+    const res = await fetch('./lame32.img');
+    if (res.ok) {
+      const img = new Uint8Array(await res.arrayBuffer());
+      preRun.push((m) => m.FS.writeFile('/lame32.img', img));
+      args.push(
+        '-drive', 'if=none,id=usbdisk,format=raw,file=/lame32.img',
+        '-device', 'qemu-xhci',
+        '-device', 'usb-storage,drive=usbdisk,bootindex=0',
+      );
+    } else {
+      xterm.write('lame32.img not found (HTTP ' + res.status + '); booting without a disk.\r\n');
+    }
+
+    Module.pty = slave;
+    Module.arguments = args;
+    Module.preRun = (Module.preRun || []).concat(preRun);
+    Module.locateFile = (p) => new URL(p, document.baseURI).href;
+    Module.mainScriptUrlOrBlob = new URL('out.js', document.baseURI).href;
+
+    const instance = await initEmscriptenModule(Module);
+    const oldPoll = Module['TTY'].stream_ops.poll;
+    Module['TTY'].stream_ops.poll = function (stream, timeout) {
+      if (!slave.readable) {
+        return (slave.readable ? 1 : 0) | (slave.writable ? 4 : 0);
+      }
+      return oldPoll.call(stream, timeout);
+    };
+    status.textContent = 'Running';
+    requestAnimationFrame(frame);
+  }
+
+  let shared = null;     // Int32Array over QEMU's shared struct
+  let lastSeq = -1;
+  let image = null;
+
+  function attach() {
+    if (shared || !Module.wasmCanvas || !Module.HEAPU8) return;
+    shared = new Int32Array(Module.HEAPU8.buffer, Module.wasmCanvas.ptr, 8 + RING * 3);
+    wireInput();
+  }
+
+  function frame() {
+    attach();
+    if (shared) {
+      const seq = Atomics.load(shared, 0);
+      if (seq !== lastSeq) {
+        lastSeq = seq;
+        draw();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function draw() {
+    const w = shared[2], h = shared[3], stride = shared[4], data = shared[5];
+    if (!w || !h || !data) return;
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      image = null;
+    }
+    if (!image) image = ctx.createImageData(w, h);
+    const src = new Uint32Array(Module.HEAPU8.buffer, data, (stride >> 2) * h);
+    const dst = new Uint32Array(image.data.buffer);
+    const sw = stride >> 2;
+    for (let y = 0; y < h; y++) {
+      let s = y * sw, d = y * w;
+      for (let x = 0; x < w; x++, s++, d++) {
+        const p = src[s];
+        dst[d] = 0xff000000 | ((p & 0xff) << 16) | (p & 0xff00) | ((p >>> 16) & 0xff);
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  function push(type, a, b) {
+    const head = Atomics.load(shared, 6) >>> 0;
+    const tail = Atomics.load(shared, 7) >>> 0;
+    if (head - tail >= RING) return;
+    const o = 8 + (head % RING) * 3;
+    shared[o] = type;
+    shared[o + 1] = a;
+    shared[o + 2] = b;
+    Atomics.store(shared, 6, (head + 1) | 0);
+  }
+
+  function wireInput() {
+    const key = (down) => (e) => {
+      const n = KEYS[e.code];
+      if (n === undefined) return;
+      e.preventDefault();
+      push(EV_KEY, n, down ? 1 : 0);
+    };
+    canvas.addEventListener('keydown', key(true));
+    canvas.addEventListener('keyup', key(false));
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvas.addEventListener('click', () => {
+      canvas.focus();
+      if (document.pointerLockElement !== canvas) canvas.requestPointerLock();
+    });
+    const locked = () => document.pointerLockElement === canvas;
+    document.addEventListener('mousemove', (e) => {
+      if (locked()) push(EV_MOUSE_REL, e.movementX | 0, e.movementY | 0);
+    });
+    document.addEventListener('mousedown', (e) => { if (locked()) { e.preventDefault(); push(EV_BUTTON, e.button, 1); } });
+    document.addEventListener('mouseup', (e) => { if (locked()) { e.preventDefault(); push(EV_BUTTON, e.button, 0); } });
+    document.addEventListener('wheel', (e) => {
+      if (locked()) { e.preventDefault(); push(EV_WHEEL, e.deltaY < 0 ? -1 : 1, 0); }
+    }, { passive: false });
+  }
+</script>
+</body>
+</html>
