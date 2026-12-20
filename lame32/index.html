@@ -4,45 +4,48 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>lame32</title>
-<link rel="stylesheet" href="https://unpkg.com/xterm@5.3.0/css/xterm.css">
-<style>body{background:#111;color:#ddd;font-family:sans-serif;margin:1rem}</style>
+<style>
+  body { background: #111; color: #ddd; font-family: sans-serif; margin: 1rem; }
+  #screen_container { display: inline-block; }
+  #screen_container > div { white-space: pre; font: 14px monospace; line-height: 14px; }
+  #serial { background: #000; color: #0f0; padding: .5rem; min-height: 4rem; max-height: 12rem; overflow: auto; white-space: pre-wrap; }
+  #status { color: #aaa; }
+</style>
 </head>
 <body>
 <h1>lame32</h1>
-<p>Boots <code>lame32.img</code> as a USB mass-storage device in <a href="https://github.com/ktock/qemu-wasm">QEMU Wasm</a> (x86_64 PC, SeaBIOS). Output is on the serial port (COM1). The first load reloads the page once to enable cross-origin isolation.</p>
-<div id="terminal"></div>
-<script src="./coi-serviceworker.js"></script>
-<script src="./load-rom.js"></script>
-<script type="module">
-  import 'https://unpkg.com/xterm@5.3.0/lib/xterm.js';
-  import 'https://unpkg.com/xterm-pty/index.js';
-  import './module.js';
-  import initEmscriptenModule from './out.js';
+<p>Boots <code>lame32.img</code> as the primary disk in <a href="https://github.com/copy/v86">v86</a>. VGA is rendered below; COM1 output is shown underneath. Click the screen to capture the keyboard.</p>
+<p id="status">Loading…</p>
+<div id="screen_container">
+  <div></div>
+  <canvas></canvas>
+</div>
+<h3>Serial (COM1)</h3>
+<pre id="serial"></pre>
+<script src="./v86/libv86.js"></script>
+<script>
+  const status = document.getElementById('status');
+  const serial = document.getElementById('serial');
 
-  if (window.crossOriginIsolated) {
-    const xterm = new Terminal();
-    xterm.open(document.getElementById('terminal'));
-    const { master, slave } = openpty();
-    xterm.loadAddon(master);
-    Module.pty = slave;
+  const emulator = new V86({
+    wasm_path: './v86/v86.wasm',
+    bios: { url: './v86/seabios.bin' },
+    vga_bios: { url: './v86/vgabios.bin' },
+    hda: { url: './lame32.img' },
+    memory_size: 128 * 1024 * 1024,
+    vga_memory_size: 8 * 1024 * 1024,
+    screen_container: document.getElementById('screen_container'),
+    autostart: true,
+  });
 
-    const res = await fetch('./lame32.img');
-    if (!res.ok) {
-      xterm.write('Could not load lame32.img (HTTP ' + res.status + ')\r\n');
-      throw new Error('lame32.img missing');
-    }
-    const img = new Uint8Array(await res.arrayBuffer());
-    (Module['preRun'] = Module['preRun'] || []).push((m) => m.FS.writeFile('/lame32.img', img));
-
-    const instance = await initEmscriptenModule(Module);
-    const oldPoll = Module['TTY'].stream_ops.poll;
-    Module['TTY'].stream_ops.poll = function (stream, timeout) {
-      if (!slave.readable) {
-        return (slave.readable ? 1 : 0) | (slave.writable ? 4 : 0);
-      }
-      return oldPoll.call(stream, timeout);
-    };
-  }
+  emulator.add_listener('emulator-ready', () => { status.textContent = 'Running'; });
+  emulator.add_listener('download-error', (e) => {
+    status.textContent = 'Could not load ' + (e && e.file_name ? e.file_name : 'a file') + ' (is lame32/lame32.img present?)';
+  });
+  emulator.add_listener('serial0-output-byte', (byte) => {
+    serial.textContent += String.fromCharCode(byte);
+    serial.scrollTop = serial.scrollHeight;
+  });
 </script>
 </body>
 </html>
