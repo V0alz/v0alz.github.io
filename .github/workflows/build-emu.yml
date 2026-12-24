@@ -25,6 +25,11 @@ jobs:
           git -C "$RUNNER_TEMP/qemu-wasm" checkout "$(cat .github/emu/qemu-wasm.ref)"
           git -C "$RUNNER_TEMP/qemu-wasm" apply "$GITHUB_WORKSPACE/.github/emu/wasm-canvas.patch"
 
+      - name: Point zlib at its GitHub release (zlib.net dropped 1.3.1)
+        run: |
+          sed -i 's#https://zlib.net/zlib-$ZLIB_VERSION.tar.xz#https://github.com/madler/zlib/releases/download/v$ZLIB_VERSION/zlib-$ZLIB_VERSION.tar.xz#' "$RUNNER_TEMP/qemu-wasm/Dockerfile"
+          grep -n "madler/zlib" "$RUNNER_TEMP/qemu-wasm/Dockerfile"
+
       - name: Build toolchain image
         run: docker build -t buildqemu - < "$RUNNER_TEMP/qemu-wasm/Dockerfile"
 
