@@ -26,7 +26,10 @@ jobs:
           git -C "$RUNNER_TEMP/qemu-wasm" apply "$GITHUB_WORKSPACE/.github/emu/wasm-canvas.patch"
 
       - name: Build toolchain image
-        run: docker build -t buildqemu - < "$RUNNER_TEMP/qemu-wasm/Dockerfile"
+        run: |
+          # zlib.net only hosts the latest release; older versions live under /fossils/
+          sed -i 's#https://zlib.net/zlib-#https://zlib.net/fossils/zlib-#g' "$RUNNER_TEMP/qemu-wasm/Dockerfile"
+          docker build -t buildqemu - < "$RUNNER_TEMP/qemu-wasm/Dockerfile"
 
       - name: Start build container
         run: |
