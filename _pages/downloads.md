@@ -7,10 +7,7 @@ author_profile: true
 
 Lame32 OS
 ======
-- [Latest release (0.4.2, pre-release)](https://github.com/V0alz/Lame32/releases/latest)
-- [All releases](https://github.com/V0alz/Lame32/releases)
-- [Bootable ISO (`lame32.iso`)](https://raw.githubusercontent.com/V0alz/Lame32/master/lame32.iso)
-- [Floppy image (`floppy.img`)](https://raw.githubusercontent.com/V0alz/Lame32/master/floppy.img)
+- [USB image (`lame32.img`)](/emu/lame32.img)
 - [GitHub repository](https://github.com/V0alz/Lame32)
 
 Project3
