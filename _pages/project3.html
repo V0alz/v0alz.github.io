@@ -1,0 +1,13 @@
+---
+layout: archive
+permalink: /project3/
+title: "Project3"
+author_profile: true
+---
+
+{% include base_path %}
+<p>A C++ OpenGL voxel engine and survival game.</p>
+{% assign posts = site.posts | where_exp: "post", "post.tags contains 'Project3'" %}
+{% for post in posts %}
+  {% include archive-single.html %}
+{% endfor %}
