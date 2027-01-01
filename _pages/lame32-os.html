@@ -6,7 +6,7 @@ author_profile: true
 ---
 
 {% include base_path %}
-<p>Dev write-ups for <a href="https://github.com/V0alz/Lame32">Lame32</a>, a 32-bit x86 hobby operating system. Try it in the browser: <a href="/lame32/">v86</a> or <a href="/emu/">QEMU (WASM)</a>.</p>
+<p>Dev write-ups for <a href="https://github.com/V0alz/Lame32">Lame32</a>, a 32-bit x86 hobby operating system. Try it in the browser: <a href="/emu/">QEMU (WASM)</a>.</p>
 {% assign posts = site.posts | where_exp: "post", "post.tags contains 'Lame32'" | reverse %}
 {% for post in posts %}
   {% include archive-single.html %}
