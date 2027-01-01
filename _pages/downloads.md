@@ -15,5 +15,6 @@ Lame32 OS
 
 Project3
 ======
-- Download: coming soon (placeholder)
+- [Download 0.2.6 (pre-release, zip)](https://github.com/V0alz/Project3/releases/download/v0.2.6/p3.-.0.2.6.zip)
+- [Release page](https://github.com/V0alz/Project3/releases/tag/v0.2.6)
 - Repository: private
