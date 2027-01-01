@@ -22,7 +22,13 @@
           </li>
         </ul>
         <button class="greedy-nav__toggle" type="button"><span class="navicon"></span></button>
-        <ul class="hidden-links hidden"></ul>
+        <ul class="hidden-links hidden">
+          {% for link in site.data.navigation.dropdown %}
+            <li class="masthead__menu-item persist {% if page.url == link.url %}selected{% endif %}">
+              <a href="{{ base_path }}{{ link.url }}">{{ link.title }}</a>
+            </li>
+          {% endfor %}
+        </ul>
       </nav>
     </div>
   </div>

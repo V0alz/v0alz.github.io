@@ -8,24 +8,25 @@
 #      Markdown formatted page while the second is generated using JSON.
 
 main:
-  - title: "Home"
-    url: /
-
   - title: "Blog"
     url: /year-archive/
 
   - title: "Lame32 OS"
     url: /lame32-os/
 
-  - title: "Lame32 WebDemo"
-    url: /emu/
-
   - title: "Project3"
     url: /project3/
     
-  - title: "Downloads"
-    url: /downloads/
-
   - title: "CV"
     url: /cv/
-    
+
+# Items always shown in the dropdown menu at the right of the masthead
+dropdown:
+  - title: "Home"
+    url: /
+
+  - title: "Lame32 Online"
+    url: /emu/
+
+  - title: "Downloads"
+    url: /downloads/
