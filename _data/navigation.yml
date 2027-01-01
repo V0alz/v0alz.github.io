@@ -8,17 +8,24 @@
 #      Markdown formatted page while the second is generated using JSON.
 
 main:
+  - title: "Home"
+    url: /
+
   - title: "Blog"
     url: /year-archive/
 
   - title: "Lame32 OS"
     url: /lame32-os/
 
+  - title: "Lame32 WebDemo"
+    url: /emu/
+
   - title: "Project3"
     url: /project3/
     
+  - title: "Downloads"
+    url: /downloads/
+
   - title: "CV"
     url: /cv/
     
-  - title: "Guide"
-    url: /markdown/
