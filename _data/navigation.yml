@@ -23,6 +23,9 @@ main:
   - title: "Project3"
     url: /project3/
     
+  - title: "Downloads"
+    url: /downloads/
+
   - title: "CV"
     url: /cv/
     
