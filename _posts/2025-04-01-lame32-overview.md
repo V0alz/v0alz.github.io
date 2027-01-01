@@ -21,5 +21,3 @@ Features
 Boot flow
 ======
 GRUB loads the kernel and calls `start` in `boot.asm`, which hands over to `kmain`. The kernel parses the command line (`xhci=on`, `root=`, `virtio_gpu=WxH`), sets up the GDT/IDT, memory management, the scheduler and input devices, mounts the root filesystem and finally launches `/bin/init.elf`.
-
-You can try it in the browser on the [QEMU/WASM page](/emu/).
